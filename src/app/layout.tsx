@@ -17,11 +17,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     
-    <html lang="en" className={`${montserrat.variable}`}>
+    <html lang="pt-BR" className={`${montserrat.variable}`}>
       <body>
         <div className="flex min-h-screen">
           <Sidebar />
-          <main className="w-7/8 p-6">{children}</main>
+          <main className="flex-1 min-w-0 p-6">{children}</main>
         </div>
       </body>
     </html>

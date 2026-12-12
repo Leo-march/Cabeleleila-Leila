@@ -23,7 +23,7 @@ body {
 }
 
 body {
-  background-image: url('/public/background.png');
+  background-image: url('/background.png');
   background-size: cover;
   background-attachment: fixed;
   min-height: 100%;
@@ -32,12 +32,6 @@ body {
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
 }
 
 a {
