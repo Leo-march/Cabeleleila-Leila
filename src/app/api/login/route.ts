@@ -1,30 +1,29 @@
+import type {RowDataPacket} from "mysql2";
 import bcrypt from "bcryptjs";
 import { db } from "../../../lib/db";
+import { criarSessao } from "../../../lib/session";
 
 const erro = (mensagem: string, status: number) =>
     Response.json({ erro: mensagem }, { status });
 
-export async function GET(request: Request) {
+export async function POST(request: Request) {
     const dados = await request.json().catch(() => null);
     const email = String(dados?.email ?? "").trim().toLowerCase();
     const senha = String(dados?.senha ?? "");
 
-    if (!email.includes("@") || email.length > 150) return erro("E-mail inválido", 400);
-    if (senha.length < 8 || Buffer.byteLength(senha) > 72) return erro("Senha inválida", 400);
+    if (!email || !senha) return erro("Preencha todos os campos", 400);
 
-    const senhaHash = await bcrypt.hash(senha, 12);
+    const [usuarios] = await db.execute<RowDataPacket[]>(
+        "SELECT id, papel, senha_hash FROM usuarios WHERE email = ?",
+        [email]
+    );
+    const usuario = usuarios[0];
 
-    try {
-        await db.execute(
-            "INSERT INTO usuarios (nome, email, telefone, senha_hash) VALUES (?, ?, ?, ?)",
-            [nome, email, telefone, senhaHash]
-        );
-    } catch (e) {
-        if ((e as { code?: string }).code === "ER_DUP_ENTRY") {
-            return erro("E-mail já cadastrado", 409);
-        }
-        throw e;
+    if (!usuario || !await bcrypt.compare(senha, usuario.senha_hash)){
+     return erro("E-mail ou senha inválidos", 401);
     }
 
-    return Response.json({ mensagem: "Login realizado" }, { status: 201 });
+    await criarSessao(usuario.id, usuario.papel);
+
+    return Response.json({ mensagem: "Login realizado" });
 }
