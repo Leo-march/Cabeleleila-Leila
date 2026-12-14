@@ -6,8 +6,9 @@ import { ptBR } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 
 type Servico = { id: number; nome: string; duracao_min: number };
+type PeriodoOcupado = { inicio: number; fim: number };
 
-// 780 -> "13:00"
+
 function formatar(minutos: number) {
   const h = String(Math.floor(minutos / 60)).padStart(2, "0");
   const m = String(minutos % 60).padStart(2, "0");
@@ -19,6 +20,11 @@ export default function AgendamentosPage() {
   const [dia, setDia] = useState<Date | undefined>();
   const [escolhidos, setEscolhidos] = useState<number[]>([]);
   const [hora, setHora] = useState<number | null>(null);
+  const [mensagem, setMensagem] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [ocupados, setOcupados] = useState<PeriodoOcupado[] | null>(null);
+  const [erroHorarios, setErroHorarios] = useState(false);
+  const [atualizacaoHorarios, setAtualizacaoHorarios] = useState(0);
 
   useEffect(() => {
     fetch("/api/servicos")
@@ -26,8 +32,33 @@ export default function AgendamentosPage() {
       .then((dados) => setServicos(dados));
   }, []);
 
+  useEffect(() => {
+    if (!dia) {
+      setOcupados(null);
+      setErroHorarios(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setOcupados(null);
+    setErroHorarios(false);
+
+    const data = dia.toLocaleDateString("en-CA");
+    fetch(`/api/agendamentos?data=${encodeURIComponent(data)}`, { signal: controller.signal })
+      .then((resposta) => {
+        if (!resposta.ok) throw new Error("Falha ao carregar horários");
+        return resposta.json();
+      })
+      .then((dados: { ocupados: PeriodoOcupado[] }) => setOcupados(dados.ocupados))
+      .catch(() => {
+        if (!controller.signal.aborted) setErroHorarios(true);
+      });
+
+    return () => controller.abort();
+  }, [dia, atualizacaoHorarios]);
+
   function alternar(id: number) {
-    setHora(null); // a duração mudou: escolher o horário de novo
+    setHora(null);
     if (escolhidos.includes(id)) {
       setEscolhidos(escolhidos.filter((x) => x !== id));
     } else {
@@ -47,7 +78,50 @@ export default function AgendamentosPage() {
     for (let inicio = 13 * 60; inicio + duracao <= fecha; inicio += 30) {
       const momento = new Date(dia);
       momento.setHours(0, inicio, 0, 0);
-      if (momento > new Date()) horarios.push(inicio); // ignora o que já passou
+      if (momento > new Date()) horarios.push(inicio);
+    }
+  }
+
+  const horariosDisponiveis = ocupados
+    ? horarios.filter(
+        (inicio) =>
+          !ocupados.some(
+            (ocupado) => inicio < ocupado.fim && inicio + duracao > ocupado.inicio
+          )
+      )
+    : [];
+
+  async function confirmar() {
+    if (!dia || hora === null) return;
+    setMensagem("");
+    setEnviando(true);
+
+    try {
+      const resposta = await fetch("/api/agendamentos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          data: dia.toLocaleDateString("en-CA"), // AAAA-MM-DD
+          inicio: hora,
+          servicos: escolhidos,
+        }),
+      });
+      const dados = await resposta.json().catch(() => null);
+
+      if (resposta.ok) {
+        setMensagem("Agendamento realizado!");
+        setHora(null);
+        setAtualizacaoHorarios((atualizacao) => atualizacao + 1);
+      } else {
+        setMensagem(dados?.erro ?? "Não foi possível agendar.");
+        if (resposta.status === 409) {
+          setAtualizacaoHorarios((atualizacao) => atualizacao + 1);
+        }
+      }
+    } catch {
+      setMensagem("Sem conexão com o servidor.");
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -63,6 +137,8 @@ export default function AgendamentosPage() {
           onSelect={(novoDia) => {
             setDia(novoDia);
             setHora(null);
+            setOcupados(null);
+            setErroHorarios(false);
           }}
           disabled={[{ before: new Date() }, { dayOfWeek: [0] }]}
           className="rounded bg-white p-3"
@@ -88,22 +164,39 @@ export default function AgendamentosPage() {
 
             <p>Duração total: {duracao} min</p>
 
+            {duracao > 0 && ocupados === null && !erroHorarios && (
+              <p>Carregando horários...</p>
+            )}
+            {erroHorarios && <p>Não foi possível carregar os horários.</p>}
+
             <div className="flex flex-wrap justify-center gap-2">
-              {horarios.map((inicio) => (
+              {horariosDisponiveis.map((inicio) => (
                 <button
                   key={inicio}
                   type="button"
                   onClick={() => setHora(inicio)}
-                  className={`cursor-pointer rounded border px-3 py-1 ${
-                    hora === inicio ? "bg-black text-white" : "bg-white"
-                  }`}
+                  className={`cursor-pointer rounded border px-3 py-1 ${hora === inicio ? "bg-black text-white" : "bg-white"
+                    }`}
                 >
                   {formatar(inicio)}
                 </button>
               ))}
             </div>
+            {ocupados !== null &&
+              horarios.length > 0 &&
+              horariosDisponiveis.length === 0 && <p>Não há horários disponíveis.</p>}
 
             {hora !== null && <p>Horário escolhido: {formatar(hora)}</p>}
+
+            <button
+              type="button"
+              onClick={confirmar}
+              disabled={hora === null || enviando}
+              className="cursor-pointer rounded bg-black px-4 py-2 text-white disabled:opacity-50"
+            >
+              {enviando ? "Salvando..." : "Confirmar agendamento"}
+            </button>
+            {mensagem && <p>{mensagem}</p>}
           </>
         )}
       </form>

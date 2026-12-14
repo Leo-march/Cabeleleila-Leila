@@ -1,4 +1,4 @@
-import { SignJWT } from "jose";
+import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 
 export async function criarSessao(id: number, papel: string) {
@@ -18,4 +18,17 @@ export async function criarSessao(id: number, papel: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 1,
   });
+}
+export async function lerSessao() {
+  const loja = await cookies();
+  const token = loja.get("sessao")?.value;
+  if (!token || !process.env.SESSION_SECRET) return null;
+
+  try {
+    const chave = new TextEncoder().encode(process.env.SESSION_SECRET);
+    const { payload } = await jwtVerify(token, chave, { algorithms: ["HS256"] });
+    return { id: Number(payload.id), papel: String(payload.papel) };
+  } catch {
+    return null;
+  }
 }
