@@ -25,7 +25,8 @@ export default function LoginPage() {
       return;
     }
 
-    window.location.href = "/home";
+    const dado = await resposta.json();
+    window.location.href = dado.papel === "admin" ? "/admin/agendamentos" : "/home";
   } catch {
     setErro("Sem conexão com o servidor.");
   }

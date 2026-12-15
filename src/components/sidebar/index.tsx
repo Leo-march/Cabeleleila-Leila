@@ -4,15 +4,9 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { LinkSideBar } from "./links";
 
-const links = [
-  { href: "/home", label: "Home", icon: "/icons/house-door.svg" },
-  { href: "/agendamentos", label: "Agendar", icon: "/icons/alarm.svg" },
-  { href: "/calendario", label: "Calendário", icon: "/icons/calendar-week.svg" },
-  { href: "/historico", label: "Histórico", icon: "/icons/clock-history.svg" },
-];
-
-export default function Sidebar() {
+export default function Sidebar({ links }: { links: LinkSideBar[] }) {
   const pathname = usePathname();
   const [encolhida, setEncolhida] = useState(false);
 

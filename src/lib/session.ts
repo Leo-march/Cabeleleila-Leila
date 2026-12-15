@@ -20,8 +20,8 @@ export async function criarSessao(id: number, papel: string) {
   });
 }
 export async function lerSessao() {
-  const loja = await cookies();
-  const token = loja.get("sessao")?.value;
+  const salao = await cookies();
+  const token = salao.get("sessao")?.value;
   if (!token || !process.env.SESSION_SECRET) return null;
 
   try {

@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     }
 
     await criarSessao(usuario.id, usuario.papel);
+    
 
-    return Response.json({ mensagem: "Login realizado" });
+    return Response.json({ mensagem: "Login realizado", papel: usuario.papel });
 }

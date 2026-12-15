@@ -7,7 +7,20 @@ export async function proxy(request: NextRequest) {
 
   if (token && segredo) {
     try {
-      await jwtVerify(token, new TextEncoder().encode(segredo), { algorithms: ["HS256"] });
+      const { payload } = await jwtVerify(token, new TextEncoder().encode(segredo), {
+        algorithms: ["HS256"],
+      });
+
+      const éAdmin = payload.papel === "admin";
+      const rotaDeAdmin = request.nextUrl.pathname.startsWith("/admin");
+
+      if (rotaDeAdmin && !éAdmin) {
+        return NextResponse.redirect(new URL("/home", request.url));
+      }
+      if (!rotaDeAdmin && éAdmin) {
+        return NextResponse.redirect(new URL("/admin/agendamentos", request.url));
+      }
+
       return NextResponse.next();
     } catch {
     }
@@ -17,5 +30,11 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/home/:path*", "/agendamentos/:path*", "/calendario/:path*", "/historico/:path*"],
+  matcher: [
+    "/home/:path*",
+    "/agendamentos/:path*",
+    "/calendario/:path*",
+    "/historico/:path*",
+    "/admin/:path*",
+  ],
 };
