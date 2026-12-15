@@ -1,5 +1,3 @@
-import react from "react";
-
 const DesempenhoPage = () => {
     return (
         <div>

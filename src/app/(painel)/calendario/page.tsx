@@ -6,6 +6,10 @@ import { useRouter } from "next/navigation";
 import { DayPicker } from "react-day-picker";
 import { ptBR } from "react-day-picker/locale";
 import "react-day-picker/style.css";
+import {
+    formatarHora as hora,
+    formatarMoeda as dinheiro,
+} from "../../../lib/formatacao";
 
 type Agendamento = {
     id: number;
@@ -15,7 +19,14 @@ type Agendamento = {
     status: "pendente" | "confirmado" | "cancelado" | "concluido";
     criadoEm: string;
     total: number;
-    servicos: { nome: string; preco: number; duracao: number }[];
+    servicos: {
+        id: number;
+        nome: string;
+        preco: number;
+        precoCobrado: number;
+        duracao: number;
+        status: "pendente" | "desistiu" | "concluido";
+    }[];
 };
 
 const STATUS = {
@@ -24,12 +35,6 @@ const STATUS = {
     cancelado: { texto: "Cancelado", classe: "bg-red-100 text-red-900" },
     concluido: { texto: "Concluído", classe: "bg-neutral-200 text-neutral-800" },
 };
-
-const hora = (minutos: number) =>
-    `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
-
-const dinheiro = (valor: number) =>
-    valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const paraData = (data: string) => new Date(`${data}T00:00`);
 const chaveDoDia = (dia: Date) => dia.toLocaleDateString("en-CA");
@@ -189,12 +194,15 @@ export default function CalendarioPage() {
                             <h3 className="mb-2 font-semibold">Serviços</h3>
                             <ul className="flex flex-col gap-1">
                                 {aberto.servicos.map((servico) => (
-                                    <li key={servico.nome} className="flex justify-between gap-2">
+                                    <li key={servico.id} className="flex justify-between gap-2">
                                         <span>
                                             {servico.nome}
                                             <span className="text-sm text-neutral-600"> · {servico.duracao} min</span>
+                                            {servico.status === "desistiu" && (
+                                                <span className="text-sm text-neutral-600"> · Desistido</span>
+                                            )}
                                         </span>
-                                        <span>{dinheiro(servico.preco)}</span>
+                                        <span>{dinheiro(servico.precoCobrado)}</span>
                                     </li>
                                 ))}
                             </ul>

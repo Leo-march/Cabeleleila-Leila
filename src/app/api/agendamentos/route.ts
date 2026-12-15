@@ -22,7 +22,9 @@ export async function GET(request: Request) {
        FROM agendamentos a
        JOIN agendamento_servicos ags ON ags.agendamento_id = a.id
        JOIN servicos s ON s.id = ags.servico_id
-      WHERE a.status <> 'cancelado' AND DATE(a.data_hora) = ?
+      WHERE a.status <> 'cancelado'
+        AND ags.status <> 'desistiu'
+        AND DATE(a.data_hora) = ?
       GROUP BY a.id, a.data_hora`,
     [data]
   );
@@ -75,7 +77,9 @@ export async function POST(request: Request) {
          FROM agendamentos a
          JOIN agendamento_servicos ags ON ags.agendamento_id = a.id
          JOIN servicos s ON s.id = ags.servico_id
-        WHERE a.status <> 'cancelado' AND DATE(a.data_hora) = ?
+        WHERE a.status <> 'cancelado'
+          AND ags.status <> 'desistiu'
+          AND DATE(a.data_hora) = ?
         GROUP BY a.id, a.data_hora
        HAVING a.data_hora < ?
           AND DATE_ADD(a.data_hora, INTERVAL SUM(s.duracao_min) MINUTE) > ?`,
