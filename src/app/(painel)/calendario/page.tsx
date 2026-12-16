@@ -7,6 +7,7 @@ import { DayPicker } from "react-day-picker";
 import { ptBR } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 import {
+    dataDoAgendamento,
     formatarHora as hora,
     formatarMoeda as dinheiro,
 } from "../../../lib/formatacao";
@@ -49,9 +50,9 @@ const textoDoDia = (data: string) =>
 const estiloCalendario = {
     "--rdp-accent-color": "#000000",
     "--rdp-accent-background-color": "#f5f0b8",
-    "--rdp-day-width": "clamp(2.75rem, 6.5vw, 6rem)",
+    "--rdp-day-width": "clamp(2rem, 4.5vw, 5rem)",
     "--rdp-day-height": "clamp(2.75rem, 5.5vw, 5rem)",
-    "--rdp-day_button-width": "clamp(2.5rem, 6vw, 5.5rem)",
+    "--rdp-day_button-width": "clamp(2rem, 4.5vw, 4.5rem)",
     "--rdp-day_button-height": "clamp(2.5rem, 5vw, 4.5rem)",
     "--rdp-day_button-border-radius": "0.75rem",
     fontSize: "clamp(0.95rem, 1.4vw, 1.25rem)",
@@ -63,9 +64,17 @@ export default function CalendarioPage() {
     const [erro, setErro] = useState(false);
     const [dia, setDia] = useState<Date | undefined>();
     const [abertoId, setAbertoId] = useState<number | null>(null);
+    const [mensagemAcao, setMensagemAcao] = useState<{
+        tipo: "erro" | "sucesso";
+        texto: string;
+    } | null>(null);
+    const [cancelando, setCancelando] = useState(false);
+    const [versao, setVersao] = useState(0);
 
     useEffect(() => {
-        fetch("/api/meus-agendamentos")
+        const controller = new AbortController();
+
+        fetch("/api/meus-agendamentos", { signal: controller.signal })
             .then((resposta) => {
                 if (resposta.status === 401) {
                     router.push("/login");
@@ -77,8 +86,12 @@ export default function CalendarioPage() {
             .then((dados: Agendamento[] | null) => {
                 if (dados) setAgendamentos(dados);
             })
-            .catch(() => setErro(true));
-    }, [router]);
+            .catch(() => {
+                if (!controller.signal.aborted) setErro(true);
+            });
+
+        return () => controller.abort();
+    }, [router, versao]);
 
     if (erro) return <p>Não foi possível carregar seus agendamentos.</p>;
     if (agendamentos === null) return <p>Carregando...</p>;
@@ -94,9 +107,69 @@ export default function CalendarioPage() {
 
     const doDiaClicado = dia ? (porDia.get(chaveDoDia(dia)) ?? []) : [];
     const aberto = doDiaClicado.find((agendamento) => agendamento.id === abertoId) ?? null;
+    const podeCancelar = Boolean(
+        aberto &&
+        aberto.status !== "cancelado" &&
+        aberto.status !== "concluido" &&
+        dataDoAgendamento(aberto).getTime() > Date.now() &&
+        aberto.servicos.length > 0 &&
+        aberto.servicos.every((servico) => servico.status === "pendente")
+    );
+
+    async function cancelarAgendamento(agendamento: Agendamento) {
+        if (
+            !window.confirm(
+                "Cancelar este agendamento? Os serviços serão marcados como desistidos e será cobrado 50% do valor de cada serviço. Esta ação não pode ser desfeita."
+            )
+        ) {
+            return;
+        }
+
+        setCancelando(true);
+        setMensagemAcao(null);
+
+        try {
+            const resposta = await fetch("/api/meus-agendamentos", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    acao: "cancelar",
+                    agendamentoId: agendamento.id,
+                }),
+            });
+            const dados: unknown = await resposta.json().catch(() => null);
+
+            if (!resposta.ok) {
+                const mensagem =
+                    typeof dados === "object" &&
+                    dados !== null &&
+                    "erro" in dados &&
+                    typeof dados.erro === "string"
+                        ? dados.erro
+                        : "Não foi possível cancelar o agendamento.";
+                throw new Error(mensagem);
+            }
+
+            setMensagemAcao({
+                tipo: "sucesso",
+                texto: "Agendamento cancelado.",
+            });
+            setVersao((atual) => atual + 1);
+        } catch (erroRecebido: unknown) {
+            setMensagemAcao({
+                tipo: "erro",
+                texto:
+                    erroRecebido instanceof Error
+                        ? erroRecebido.message
+                        : "Não foi possível cancelar o agendamento.",
+            });
+        } finally {
+            setCancelando(false);
+        }
+    }
 
     return (
-        <div className="flex min-h-full flex-col gap-4 lg:flex-row">
+        <main className="flex min-h-full flex-col gap-4 xl:flex-row">
             <section className="flex flex-1 flex-col items-center justify-center rounded bg-white/95 p-4 text-black">
                 <h1 className="mb-2 text-xl font-semibold">Meu calendário</h1>
 
@@ -122,7 +195,7 @@ export default function CalendarioPage() {
                 </p>
             </section>
 
-            <aside className="w-full flex flex-col justify-center rounded bg-[#E0CE00] p-5 text-black lg:w-[26rem] lg:shrink-0">
+            <aside className="flex w-full flex-col justify-center rounded bg-[#E0CE00] p-5 text-black xl:w-[26rem] xl:shrink-0">
                 {!dia && <p>Selecione um dia no calendário para ver seus agendamentos.</p>}
 
                 {dia && !aberto && (
@@ -212,12 +285,44 @@ export default function CalendarioPage() {
                             </p>
                         </div>
 
+                        {mensagemAcao && (
+                            <p
+                                role={mensagemAcao.tipo === "erro" ? "alert" : "status"}
+                                className={
+                                    mensagemAcao.tipo === "erro"
+                                        ? "text-sm text-red-800"
+                                        : "text-sm text-green-900"
+                                }
+                            >
+                                {mensagemAcao.texto}
+                            </p>
+                        )}
+                        {podeCancelar && aberto && (
+                            <button
+                                type="button"
+                                disabled={cancelando}
+                                onClick={() => cancelarAgendamento(aberto)}
+                                className="w-full rounded-lg border border-red-300 bg-white px-4 py-2 font-semibold text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {cancelando ? "Cancelando..." : "Cancelar agendamento"}
+                            </button>
+                        )}
+                        {aberto &&
+                            dataDoAgendamento(aberto).getTime() > Date.now() &&
+                            aberto.servicos.some(
+                                (servico) => servico.status !== "pendente"
+                            ) && (
+                                <p className="text-sm text-neutral-700">
+                                    Este agendamento já possui serviços atualizados e não pode ser cancelado.
+                                </p>
+                            )}
+
                         <p className="text-sm">
                             Agendamento nº {aberto.id} · feito em {aberto.criadoEm}
                         </p>
                     </div>
                 )}
             </aside>
-        </div>
+        </main>
     );
 }

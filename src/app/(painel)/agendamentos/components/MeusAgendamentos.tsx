@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { AgendamentoCliente, ServicoDisponivel } from "../../types";
 import {
   dataDoAgendamento,
@@ -150,7 +151,11 @@ export default function MeusAgendamentos({ servicos }: Props) {
         <h2 className="text-xl font-bold">Meus próximos agendamentos</h2>
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
           Você pode alterar a data, o horário e os serviços até 48 horas antes
-          do agendamento.
+          do agendamento. Para cancelar, abra o agendamento na aba{" "}
+          <Link href="/calendario" className="font-semibold underline">
+            Calendário
+          </Link>
+          .
         </p>
       </header>
 
@@ -180,27 +185,34 @@ export default function MeusAgendamentos({ servicos }: Props) {
                 </p>
               </div>
 
-              {edicaoId !== agendamento.id &&
-                (podeAlterar(agendamento) ? (
-                  <button
-                    type="button"
-                    onClick={() => iniciarEdicao(agendamento)}
-                    className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Alterar agendamento
-                  </button>
-                ) : agendamento.servicos.some(
-                    (servico) => servico.status !== "pendente"
-                  ) ? (
-                  <p className="max-w-xs text-sm text-neutral-600">
-                    Este agendamento já possui serviços atualizados e não pode
-                    ser alterado.
-                  </p>
-                ) : (
-                  <p className="max-w-xs text-sm text-neutral-600">
-                    O prazo de alteração, que termina 48 horas antes, já passou.
-                  </p>
-                ))}
+              {edicaoId !== agendamento.id && (
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                  {podeAlterar(agendamento) ? (
+                    <button
+                      type="button"
+                      disabled={salvando}
+                      onClick={() => iniciarEdicao(agendamento)}
+                      className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      Alterar agendamento
+                    </button>
+                  ) : agendamento.servicos.some(
+                      (servico) => servico.status !== "pendente"
+                    ) ? (
+                    <p className="max-w-xs text-sm text-neutral-600">
+                      Este agendamento já possui serviços atualizados e não
+                      pode ser alterado.
+                    </p>
+                  ) : (
+                    <p className="max-w-xs text-sm text-neutral-600">
+                      O prazo de alteração, que termina 48 horas antes, já
+                      passou. Para alterar esse agendamento, entre em contato
+                      diretamente com o salão. O cancelamento pode ser feito
+                      pelo Calendário.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {edicaoId === agendamento.id && (

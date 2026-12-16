@@ -58,8 +58,10 @@ export async function POST(request: Request) {
   }
 
   const conexao = await db.getConnection();
+  let transacaoAberta = false;
   try {
     await conexao.beginTransaction();
+    transacaoAberta = true;
 
     const [todos] = await conexao.query<RowDataPacket[]>(
       "SELECT id, preco, duracao_min FROM servicos FOR UPDATE"
@@ -99,9 +101,13 @@ export async function POST(request: Request) {
     }
 
     await conexao.commit();
+    transacaoAberta = false;
     return Response.json({ mensagem: "Agendamento realizado" }, { status: 201 });
   } finally {
-    await conexao.rollback();
-    conexao.release();
+    try {
+      if (transacaoAberta) await conexao.rollback();
+    } finally {
+      conexao.release();
+    }
   }
 }

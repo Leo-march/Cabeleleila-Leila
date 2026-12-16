@@ -116,6 +116,83 @@ export async function PATCH(request: Request) {
     if (!Number.isInteger(agendamentoId) || agendamentoId < 1) {
         return erro("Agendamento inválido.", 400);
     }
+
+    if (corpo.acao === "cancelar") {
+        const conexao = await db.getConnection();
+        let transacaoAberta = false;
+        try {
+            await conexao.beginTransaction();
+            transacaoAberta = true;
+
+            const [agendamentos] = await conexao.execute<RowDataPacket[]>(
+                `SELECT status, data_hora <= NOW() AS passou
+                   FROM agendamentos
+                  WHERE id = ? AND usuario_id = ?
+                  FOR UPDATE`,
+                [agendamentoId, sessao.id]
+            );
+            if (agendamentos.length === 0) {
+                await conexao.rollback();
+                transacaoAberta = false;
+                return erro("Agendamento não encontrado.", 404);
+            }
+            if (
+                agendamentos[0].status === "cancelado" ||
+                agendamentos[0].status === "concluido"
+            ) {
+                await conexao.rollback();
+                transacaoAberta = false;
+                return erro("Este agendamento não pode ser cancelado.", 409);
+            }
+            if (Number(agendamentos[0].passou)) {
+                await conexao.rollback();
+                transacaoAberta = false;
+                return erro("Agendamentos passados não podem ser cancelados.", 409);
+            }
+
+            const [servicos] = await conexao.execute<RowDataPacket[]>(
+                `SELECT status
+                   FROM agendamento_servicos
+                  WHERE agendamento_id = ?
+                  FOR UPDATE`,
+                [agendamentoId]
+            );
+            if (
+                servicos.length === 0 ||
+                servicos.some((servico) => servico.status !== "pendente")
+            ) {
+                await conexao.rollback();
+                transacaoAberta = false;
+                return erro(
+                    "Agendamentos com serviços já atualizados não podem ser cancelados.",
+                    409
+                );
+            }
+
+            await conexao.execute(
+                `UPDATE agendamento_servicos
+                    SET status = 'desistiu'
+                  WHERE agendamento_id = ?`,
+                [agendamentoId]
+            );
+            await conexao.execute(
+                "UPDATE agendamentos SET status = 'cancelado' WHERE id = ?",
+                [agendamentoId]
+            );
+
+            await conexao.commit();
+            transacaoAberta = false;
+            return Response.json({
+                mensagem: "Agendamento cancelado. Será cobrado 50% de cada serviço.",
+            });
+        } catch (erroRecebido) {
+            if (transacaoAberta) await conexao.rollback();
+            throw erroRecebido;
+        } finally {
+            conexao.release();
+        }
+    }
+
     if (!dia) return erro("Data inválida.", 400);
     if (dia.getDay() === 0) return erro("Não atendemos aos domingos.", 400);
     if (

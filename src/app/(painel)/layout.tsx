@@ -5,7 +5,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   return (
     <div className="flex min-h-screen">
       <Sidebar links={linksCliente} />
-      <main className="flex-1 min-w-0 p-6">{children}</main>
+      <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
     </div>
   );
 }

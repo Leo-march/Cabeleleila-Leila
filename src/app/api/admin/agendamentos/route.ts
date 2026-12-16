@@ -227,15 +227,28 @@ export async function PATCH(request: Request) {
                 [statusServico, agendamentoId, servicoId]
             );
 
-            const todosDesistiram = servicos.every((servico) =>
-                Number(servico.servico_id) === servicoId
-                    ? statusServico === "desistiu"
-                    : servico.status === "desistiu"
+            const servicosAtualizados = servicos.map((servico) => ({
+                ...servico,
+                status:
+                    Number(servico.servico_id) === servicoId
+                        ? statusServico
+                        : servico.status,
+            }));
+            const todosDesistiram = servicosAtualizados.every(
+                (servico) => servico.status === "desistiu"
+            );
+            const todosFinalizados = servicosAtualizados.every(
+                (servico) => servico.status !== "pendente"
+            );
+            const algumConcluido = servicosAtualizados.some(
+                (servico) => servico.status === "concluido"
             );
             let statusAgendamento = String(agendamentos[0].status);
 
             if (todosDesistiram) {
                 statusAgendamento = "cancelado";
+            } else if (todosFinalizados && algumConcluido) {
+                statusAgendamento = "concluido";
             } else if (statusAgendamento === "cancelado") {
                 statusAgendamento = "pendente";
             }

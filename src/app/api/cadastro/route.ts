@@ -12,7 +12,9 @@ export async function POST(request: Request) {
     const senha = String(dados?.senha ?? "");
 
     if (!nome || nome.length > 100) return erro("Nome inválido", 400);
-    if (!email.includes("@") || email.length > 150) return erro("E-mail inválido", 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) {
+        return erro("E-mail inválido", 400);
+    }
     if (telefone.length < 10 || telefone.length > 11) return erro("Telefone inválido", 400);
     if (senha.length < 8 || Buffer.byteLength(senha) > 72) return erro("Senha inválida", 400);
 

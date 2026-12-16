@@ -6,13 +6,18 @@ import { ptBR } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 import MeusAgendamentos from "./components/MeusAgendamentos";
 import type { ServicoDisponivel } from "../types";
-import { formatarHora as formatar } from "../../../lib/formatacao";
+import {
+  formatarHora as formatar,
+  formatarMoeda,
+} from "../../../lib/formatacao";
 
 type Servico = ServicoDisponivel;
 type PeriodoOcupado = { inicio: number; fim: number };
 
 export default function AgendamentosPage() {
   const [servicos, setServicos] = useState<Servico[]>([]);
+  const [erroServicos, setErroServicos] = useState<string | null>(null);
+  const [carregandoServicos, setCarregandoServicos] = useState(true);
   const [dia, setDia] = useState<Date | undefined>();
   const [escolhidos, setEscolhidos] = useState<number[]>([]);
   const [hora, setHora] = useState<number | null>(null);
@@ -23,9 +28,36 @@ export default function AgendamentosPage() {
   const [atualizacaoHorarios, setAtualizacaoHorarios] = useState(0);
 
   useEffect(() => {
-    fetch("/api/servicos")
-      .then((resposta) => resposta.json())
-      .then((dados) => setServicos(dados));
+    const controller = new AbortController();
+
+    async function carregarServicos() {
+      try {
+        const resposta = await fetch("/api/servicos", {
+          signal: controller.signal,
+        });
+        if (!resposta.ok) {
+          throw new Error("Não foi possível carregar os serviços.");
+        }
+
+        const dados: unknown = await resposta.json();
+        if (!Array.isArray(dados)) {
+          throw new Error("A resposta de serviços está em formato inválido.");
+        }
+        setServicos(dados as Servico[]);
+      } catch (erroRecebido: unknown) {
+        if (controller.signal.aborted) return;
+        setErroServicos(
+          erroRecebido instanceof Error
+            ? erroRecebido.message
+            : "Não foi possível carregar os serviços."
+        );
+      } finally {
+        if (!controller.signal.aborted) setCarregandoServicos(false);
+      }
+    }
+
+    carregarServicos();
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -62,9 +94,17 @@ export default function AgendamentosPage() {
     }
   }
 
-  const duracao = servicos
-    .filter((s) => escolhidos.includes(s.id))
-    .reduce((soma, s) => soma + s.duracao_min, 0);
+  const servicosSelecionados = servicos.filter((servico) =>
+    escolhidos.includes(servico.id)
+  );
+  const duracao = servicosSelecionados.reduce(
+    (soma, servico) => soma + servico.duracao_min,
+    0
+  );
+  const valorTotal = servicosSelecionados.reduce(
+    (soma, servico) => soma + servico.preco,
+    0
+  );
 
   const horarios: number[] = [];
 
@@ -97,7 +137,7 @@ export default function AgendamentosPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          data: dia.toLocaleDateString("en-CA"), // AAAA-MM-DD
+          data: dia.toLocaleDateString("en-CA"), 
           inicio: hora,
           servicos: escolhidos,
         }),
@@ -122,10 +162,18 @@ export default function AgendamentosPage() {
   }
 
   return (
-    <div className="space-y-6 py-4">
+    <main className="space-y-6 py-4">
       <div className="flex min-h-full items-center justify-center">
-        <form className="mx-auto flex w-[500px] max-w-full flex-col items-center gap-3 bg-[#E0CE00] p-6 text-black">
-          <h1>Escolha o dia</h1>
+        <form className="mx-auto flex w-full max-w-[500px] flex-col items-center gap-4 rounded-2xl border border-yellow-700/20 bg-[#E0CE00] p-5 text-slate-950 shadow-lg sm:p-6">
+          <h1 className="text-2xl font-bold">Escolha o dia</h1>
+          {carregandoServicos && (
+            <p role="status">Carregando serviços...</p>
+          )}
+          {erroServicos && (
+            <p role="alert" className="text-red-700">
+              {erroServicos}
+            </p>
+          )}
 
           <DayPicker
             mode="single"
@@ -138,28 +186,39 @@ export default function AgendamentosPage() {
               setErroHorarios(false);
             }}
             disabled={[{ before: new Date() }, { dayOfWeek: [0] }]}
-            className="rounded bg-white p-3"
+            className="rounded-xl bg-white p-3 shadow-sm"
           />
 
           {dia && (
             <>
-              <p>Serviços para {dia.toLocaleDateString("pt-BR")}:</p>
+              <p className="font-semibold">
+                Serviços para {dia.toLocaleDateString("pt-BR")}:
+              </p>
 
               {servicos.map((servico) => (
-                <label key={servico.id} className="flex gap-2">
+                <label
+                  key={servico.id}
+                  className="flex w-full max-w-md cursor-pointer items-start gap-3 rounded-lg bg-white/70 p-3 text-left hover:bg-white"
+                >
                   <input
                     type="checkbox"
                     checked={escolhidos.includes(servico.id)}
                     onChange={() => alternar(servico.id)}
+                    className="mt-1 size-4 accent-slate-950"
                   />
                   <span className="flex flex-col text-left">
                     <span>{servico.nome}</span>
-                    <span className="text-sm">{servico.duracao_min} min</span>
+                    <span className="text-sm">
+                      {servico.duracao_min} min · {formatarMoeda(servico.preco)}
+                    </span>
                   </span>
                 </label>
               ))}
 
-              <p>Duração total: {duracao} min</p>
+              <div className="grid w-full max-w-md gap-1 rounded-lg bg-white/80 p-3 text-center text-sm font-medium sm:grid-cols-2">
+                <p>Duração total: {duracao} min</p>
+                <p>Valor estimado: {formatarMoeda(valorTotal)}</p>
+              </div>
 
               {duracao > 0 && ocupados === null && !erroHorarios && (
                 <p>Carregando horários...</p>
@@ -172,8 +231,10 @@ export default function AgendamentosPage() {
                     key={inicio}
                     type="button"
                     onClick={() => setHora(inicio)}
-                    className={`cursor-pointer rounded border px-3 py-1 ${
-                      hora === inicio ? "bg-black text-white" : "bg-white"
+                    className={`min-h-10 cursor-pointer rounded-lg border px-3 py-1 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 ${
+                      hora === inicio
+                        ? "border-slate-950 bg-slate-950 text-white"
+                        : "border-slate-400 bg-white hover:bg-slate-50"
                     }`}
                   >
                     {formatar(inicio)}
@@ -192,7 +253,7 @@ export default function AgendamentosPage() {
                 type="button"
                 onClick={confirmar}
                 disabled={hora === null || enviando}
-                className="cursor-pointer rounded bg-black px-4 py-2 text-white disabled:opacity-50"
+                className="min-h-11 w-full max-w-md cursor-pointer rounded-lg bg-slate-950 px-4 py-2 font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {enviando ? "Salvando..." : "Confirmar agendamento"}
               </button>
@@ -202,6 +263,6 @@ export default function AgendamentosPage() {
         </form>
       </div>
       <MeusAgendamentos servicos={servicos} />
-    </div>
+    </main>
   );
 }

@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+Cabeleleira-Leila
 
-## Getting Started
+Descrição do Projeto
 
-First, run the development server:
+O sistema web permite a criação de agendamentos e parte administrativa para a Leila(Dona do estabelecimento). 
+Foi feito com o framework Next.js
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Funcionalidades principais do Projeto
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Cadastro de usuários
+Agendamento de serviço(s)
+Alteração do agendamento
+Visualização administrativa do projeto
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Tecnologias e Linguagens
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+HTML, CSS, TypeScript, Workbench
 
-## Learn More
+Bibliotecas
 
-To learn more about Next.js, take a look at the following resources:
+Bcryptjs
+Jose
+Mysql2
+React
+Bootstrap
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Instruções de Uso
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Rode npm i
+Abra o arquivo .env.example e siga as instruções nele
+Abra o Workbench e crie o banco localmente e rode os 4 arquivos sql na pasta db.
+Rode npm run dev
+Realize o cadastro de um ou mais usuarios
+Para transformar um usuario em admin use o arquivo existente na pasta db

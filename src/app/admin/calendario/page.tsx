@@ -1,11 +1,22 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { DayPicker } from "react-day-picker";
 import { ptBR } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 import { formatarData, formatarHora } from "../../../lib/formatacao";
 import type { Agendamento } from "../agendamentos/types";
+
+const estiloMiniCalendario = {
+  "--rdp-day-width": "clamp(1rem, 4vw, 2rem)",
+  "--rdp-day-height": "clamp(1.5rem, 4vw, 2rem)",
+  "--rdp-day_button-width": "var(--rdp-day-width)",
+  "--rdp-day_button-height": "var(--rdp-day-height)",
+  "--rdp-nav_button-width": "clamp(1.25rem, 4vw, 2rem)",
+  "--rdp-nav_button-height": "clamp(1.25rem, 4vw, 2rem)",
+  "--rdp-nav-height": "2.25rem",
+  fontSize: "clamp(0.7rem, 1.8vw, 0.875rem)",
+} as CSSProperties;
 
 function dataDeHoje() {
   const hoje = new Date();
@@ -288,7 +299,7 @@ export default function CalendarioPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <main className="mx-auto max-w-6xl space-y-6">
       <header className="space-y-2">
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-amber-800">
           Administração
@@ -323,7 +334,8 @@ export default function CalendarioPage() {
               </h2>
               <p className="text-sm text-amber-900">
                 Estes clientes têm mais de um agendamento ativo na mesma semana.
-                A sugestão não altera os horários automaticamente.
+                Os horários não foram unificados.
+                Entre em contato com o cliente para combinar os horários antes de alterar os agendamentos.
               </p>
               {sugestoes.map((grupo) => {
                 const segunda = segundaDaSemana(grupo[0].data);
@@ -363,6 +375,7 @@ export default function CalendarioPage() {
                 selected={diaSelecionado}
                 onSelect={setDiaSelecionado}
                 className="mx-auto"
+                style={estiloMiniCalendario}
               />
               <button
                 type="button"
@@ -428,6 +441,6 @@ export default function CalendarioPage() {
           </div>
         </>
       )}
-    </div>
+    </main>
   );
 }
