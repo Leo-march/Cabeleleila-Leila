@@ -4,27 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { DayPicker } from "react-day-picker";
 import { ptBR } from "react-day-picker/locale";
 import "react-day-picker/style.css";
-
-type ServicoAgendado = {
-  id: number;
-  nome: string;
-  preco: number;
-  precoCobrado: number;
-  duracao: number;
-  status: string;
-};
-
-type Agendamento = {
-  id: number;
-  data: string;
-  inicio: number;
-  fim: number;
-  status: string;
-  criadoEm: string;
-  cliente: { id: number; nome: string; telefone: string };
-  total: number;
-  servicos: ServicoAgendado[];
-};
+import { formatarData, formatarHora } from "../../../lib/formatacao";
+import type { Agendamento } from "../agendamentos/types";
 
 function dataDeHoje() {
   const hoje = new Date();
@@ -44,17 +25,6 @@ function dataDaTela(data: Date) {
 function dataDoCalendario(data: string) {
   const [ano, mes, dia] = data.split("-").map(Number);
   return new Date(ano, mes - 1, dia);
-}
-
-function formatarData(data: string) {
-  const [ano, mes, dia] = data.split("-");
-  return `${dia}/${mes}/${ano}`;
-}
-
-function formatarHora(minutos: number) {
-  const hora = String(Math.floor(minutos / 60)).padStart(2, "0");
-  const minuto = String(minutos % 60).padStart(2, "0");
-  return `${hora}:${minuto}`;
 }
 
 function statusLegivel(status: string) {
